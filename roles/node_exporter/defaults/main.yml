@@ -1,0 +1,19 @@
+---
+node_exporter_version: "1.13.1"
+# From sha256sums.txt of the release. Bump both together.
+node_exporter_checksums:
+  amd64: "5c00c5234f1ee45900b25539a5a0ab82146a098c15c16a4ec3bc855b597a6477"
+  arm64: "96d82b3b261803f89815b325601cbbc58f49cd8265617bfde1527211934bdd48"
+# Point this at an internal mirror if hosts have no internet access.
+node_exporter_download_base_url: https://github.com/prometheus/node_exporter/releases/download
+
+# 0.0.0.0 is fine when the firewall only lets Prometheus in. Set the private
+# IP of the host to also limit it at the socket level.
+node_exporter_listen_address: "0.0.0.0"
+node_exporter_port: 9100
+
+node_exporter_textfile_dir: /var/lib/node_exporter/textfile_collector
+node_exporter_extra_args: []
+
+node_exporter_user: node_exporter
+node_exporter_install_dir: /opt/node_exporter

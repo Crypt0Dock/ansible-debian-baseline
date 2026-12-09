@@ -1,0 +1,17 @@
+---
+- name: Check that the architecture is supported
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['architecture'] in _node_exporter_arch_map
+      - _node_exporter_arch in node_exporter_checksums
+    fail_msg: "No checksum for {{ ansible_facts['architecture'] }}, add it to node_exporter_checksums."
+    quiet: true
+  tags: [node_exporter]
+
+- name: Install node_exporter
+  ansible.builtin.import_tasks: install.yml
+  tags: [node_exporter]
+
+- name: Configure the systemd service
+  ansible.builtin.import_tasks: service.yml
+  tags: [node_exporter]

@@ -1,0 +1,38 @@
+---
+argument_specs:
+  main:
+    short_description: Prometheus node_exporter from the upstream release
+    options:
+      node_exporter_version:
+        type: str
+        default: "1.13.1"
+        description: Release to install, without the leading v.
+      node_exporter_checksums:
+        type: dict
+        required: true
+        description: sha256 of the release archive per architecture (amd64, arm64).
+      node_exporter_download_base_url:
+        type: str
+        default: https://github.com/prometheus/node_exporter/releases/download
+      node_exporter_listen_address:
+        type: str
+        default: "0.0.0.0"
+        description: Address to bind. Use the private IP to keep it off public interfaces.
+      node_exporter_port:
+        type: int
+        default: 9100
+      node_exporter_textfile_dir:
+        type: path
+        default: /var/lib/node_exporter/textfile_collector
+        description: Directory read by the textfile collector (*.prom files).
+      node_exporter_extra_args:
+        type: list
+        elements: str
+        default: []
+        description: Extra command line flags, for example --collector.systemd.
+      node_exporter_user:
+        type: str
+        default: node_exporter
+      node_exporter_install_dir:
+        type: path
+        default: /opt/node_exporter

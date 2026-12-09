@@ -1,0 +1,66 @@
+---
+- name: Install | create the system group
+  ansible.builtin.group:
+    name: "{{ node_exporter_user }}"
+    system: true
+    state: present
+
+- name: Install | create the system user
+  ansible.builtin.user:
+    name: "{{ node_exporter_user }}"
+    group: "{{ node_exporter_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: /nonexistent
+    create_home: false
+    state: present
+
+- name: Install | create directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ node_exporter_install_dir }}"
+    - "{{ _node_exporter_version_dir }}"
+    - /var/cache/node_exporter
+    - "{{ node_exporter_textfile_dir | dirname }}"
+    - "{{ node_exporter_textfile_dir }}"
+
+# get_url verifies the checksum after download and skips the download when
+# the file is already there with the right checksum.
+- name: Install | download the release archive
+  ansible.builtin.get_url:
+    url: "{{ node_exporter_download_base_url }}/v{{ node_exporter_version }}/{{ _node_exporter_release }}.tar.gz"
+    dest: "/var/cache/node_exporter/{{ _node_exporter_release }}.tar.gz"
+    checksum: "sha256:{{ node_exporter_checksums[_node_exporter_arch] }}"
+    owner: root
+    group: root
+    mode: "0644"
+  register: _node_exporter_download
+
+# One directory per version: rolling back is changing node_exporter_version.
+- name: Install | unpack the binary
+  ansible.builtin.unarchive:
+    src: "/var/cache/node_exporter/{{ _node_exporter_release }}.tar.gz"
+    dest: "{{ _node_exporter_version_dir }}"
+    remote_src: true
+    extra_opts:
+      - --strip-components=1
+    include:
+      - "{{ _node_exporter_release }}/node_exporter"
+    creates: "{{ _node_exporter_version_dir }}/node_exporter"
+    owner: root
+    group: root
+  # In check mode on a fresh host the archive was not really downloaded.
+  when: not (ansible_check_mode and _node_exporter_download is changed)
+
+- name: Install | point /usr/local/bin/node_exporter to this version
+  ansible.builtin.file:
+    src: "{{ _node_exporter_version_dir }}/node_exporter"
+    dest: /usr/local/bin/node_exporter
+    state: link
+    force: "{{ ansible_check_mode }}"
+  notify: Restart node_exporter
