@@ -1,0 +1,11 @@
+---
+- name: Restart time sync
+  ansible.builtin.systemd_service:
+    name: "{{ _base_time_service }}"
+    state: restarted
+  when: base_time_sync_start
+
+- name: Restart journald
+  ansible.builtin.systemd_service:
+    name: systemd-journald
+    state: restarted

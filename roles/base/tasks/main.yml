@@ -1,0 +1,21 @@
+---
+- name: Install packages
+  ansible.builtin.import_tasks: packages.yml
+  tags: [base, base_packages]
+
+- name: Configure timezone and locales
+  ansible.builtin.import_tasks: locale.yml
+  tags: [base, base_locale]
+
+- name: Configure time synchronisation
+  ansible.builtin.import_tasks: time_sync.yml
+  tags: [base, base_time]
+
+- name: Configure unattended-upgrades
+  ansible.builtin.import_tasks: unattended_upgrades.yml
+  when: base_unattended_upgrades_enabled
+  tags: [base, base_upgrades]
+
+- name: Configure journald
+  ansible.builtin.import_tasks: journald.yml
+  tags: [base, base_journald]

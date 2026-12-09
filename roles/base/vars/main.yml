@@ -1,0 +1,6 @@
+---
+_base_uu_security_origins:
+  Debian:
+    - "origin=Debian,codename=${distro_codename}-security,label=Debian-Security"
+  Ubuntu:
+    - "origin=Ubuntu,archive=${distro_codename}-security"

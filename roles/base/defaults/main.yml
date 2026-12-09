@@ -1,0 +1,36 @@
+---
+base_timezone: Etc/UTC
+
+base_locales:
+  - en_US.UTF-8
+base_default_locale: en_US.UTF-8
+
+# chrony or timesyncd. Only one of them is installed, the other is removed.
+base_time_sync: chrony
+base_ntp_pools:
+  - pool.ntp.org
+# Containers cannot set the clock, and both chrony and timesyncd refuse to
+# start there. Tests set this to false; on a VM or bare metal leave it true.
+base_time_sync_start: true
+
+base_packages:
+  - ca-certificates
+  - curl
+  - htop
+  - jq
+  - less
+  - lsof
+  - rsync
+  - tmux
+  - vim-tiny
+base_extra_packages: []
+
+base_unattended_upgrades_enabled: true
+# Security updates only by default. Point releases stay a planned change.
+base_unattended_upgrades_origins: "{{ _base_uu_security_origins[ansible_facts['distribution']] }}"
+base_unattended_upgrades_auto_reboot: false
+base_unattended_upgrades_reboot_time: "04:00"
+base_unattended_upgrades_remove_unused_deps: true
+
+base_journald_system_max_use: 500M
+base_journald_max_retention: 1month

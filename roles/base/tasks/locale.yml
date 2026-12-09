@@ -1,0 +1,49 @@
+---
+# timedatectl needs dbus and systemd-timedated, which minimal images do not
+# ship. /etc/localtime and /etc/timezone are what timedatectl writes anyway.
+- name: Locale | check that the timezone exists
+  ansible.builtin.stat:
+    path: "/usr/share/zoneinfo/{{ base_timezone }}"
+  register: _base_tz_file
+
+- name: Locale | fail early on an unknown timezone
+  ansible.builtin.assert:
+    that: _base_tz_file.stat.exists or ansible_check_mode
+    fail_msg: "Unknown timezone '{{ base_timezone }}' (no file in /usr/share/zoneinfo)."
+    quiet: true
+
+- name: Locale | point /etc/localtime to the timezone
+  ansible.builtin.file:
+    src: "/usr/share/zoneinfo/{{ base_timezone }}"
+    dest: /etc/localtime
+    state: link
+    force: true
+
+- name: Locale | write /etc/timezone
+  ansible.builtin.copy:
+    content: "{{ base_timezone }}\n"
+    dest: /etc/timezone
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Locale | install the locales package
+  ansible.builtin.apt:
+    name: locales
+    state: present
+  register: _base_locales_pkg
+
+- name: Locale | generate locales
+  community.general.locale_gen:
+    name: "{{ base_locales }}"
+    state: present
+  # In check mode on a fresh host the package is not really there yet.
+  when: not (ansible_check_mode and _base_locales_pkg is changed)
+
+- name: Locale | set the default locale
+  ansible.builtin.copy:
+    content: "LANG={{ base_default_locale }}\n"
+    dest: /etc/default/locale
+    owner: root
+    group: root
+    mode: "0644"

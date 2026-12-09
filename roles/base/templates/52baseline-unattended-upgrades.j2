@@ -1,0 +1,14 @@
+// {{ ansible_managed }}
+// The distro file (50unattended-upgrades) already defines origins. Lists are
+// appended across apt.conf.d files, so clear them first to make this file
+// the single source of truth.
+#clear Unattended-Upgrade::Allowed-Origins;
+#clear Unattended-Upgrade::Origins-Pattern;
+Unattended-Upgrade::Origins-Pattern {
+{% for origin in base_unattended_upgrades_origins %}
+  "{{ origin }}";
+{% endfor %}
+};
+Unattended-Upgrade::Remove-Unused-Dependencies "{{ base_unattended_upgrades_remove_unused_deps | ternary('true', 'false') }}";
+Unattended-Upgrade::Automatic-Reboot "{{ base_unattended_upgrades_auto_reboot | ternary('true', 'false') }}";
+Unattended-Upgrade::Automatic-Reboot-Time "{{ base_unattended_upgrades_reboot_time }}";

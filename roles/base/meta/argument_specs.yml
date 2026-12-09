@@ -1,0 +1,69 @@
+---
+argument_specs:
+  main:
+    short_description: Baseline OS settings for Debian 12 and Ubuntu 24.04
+    options:
+      base_timezone:
+        type: str
+        default: Etc/UTC
+        description: Timezone name from /usr/share/zoneinfo.
+      base_locales:
+        type: list
+        elements: str
+        default: [en_US.UTF-8]
+        description: Locales to generate.
+      base_default_locale:
+        type: str
+        default: en_US.UTF-8
+        description: Value written as LANG in /etc/default/locale.
+      base_time_sync:
+        type: str
+        choices: [chrony, timesyncd]
+        default: chrony
+        description: Time daemon to install. The other one is removed.
+      base_ntp_pools:
+        type: list
+        elements: str
+        default: [pool.ntp.org]
+        description: NTP pools (chrony) or servers (timesyncd).
+      base_time_sync_start:
+        type: bool
+        default: true
+        description: Start the time daemon. Set to false in containers.
+      base_packages:
+        type: list
+        elements: str
+        description: Packages every host gets.
+      base_extra_packages:
+        type: list
+        elements: str
+        default: []
+        description: Additional packages, typically set per group.
+      base_unattended_upgrades_enabled:
+        type: bool
+        default: true
+        description: Install and configure unattended-upgrades.
+      base_unattended_upgrades_origins:
+        type: list
+        elements: str
+        description: Origins-Pattern entries. Defaults to the security pocket of the distro.
+      base_unattended_upgrades_auto_reboot:
+        type: bool
+        default: false
+        description: Let unattended-upgrades reboot when a package requires it.
+      base_unattended_upgrades_reboot_time:
+        type: str
+        default: "04:00"
+        description: Time of the automatic reboot, if enabled.
+      base_unattended_upgrades_remove_unused_deps:
+        type: bool
+        default: true
+        description: Remove dependencies that are no longer needed after an upgrade.
+      base_journald_system_max_use:
+        type: str
+        default: 500M
+        description: journald SystemMaxUse.
+      base_journald_max_retention:
+        type: str
+        default: 1month
+        description: journald MaxRetentionSec.

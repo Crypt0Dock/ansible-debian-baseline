@@ -1,0 +1,7 @@
+---
+- name: Packages | install base packages
+  ansible.builtin.apt:
+    name: "{{ base_packages + base_extra_packages + ['tzdata'] }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
