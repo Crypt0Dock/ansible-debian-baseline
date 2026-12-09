@@ -1,0 +1,9 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    base_timezone: Europe/Paris
+    base_locales: [en_US.UTF-8, fr_FR.UTF-8]
+  roles:
+    - role: base

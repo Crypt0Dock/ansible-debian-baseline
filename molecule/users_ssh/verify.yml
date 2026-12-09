@@ -1,0 +1,79 @@
+---
+- name: Verify users_ssh
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Read accounts
+      ansible.builtin.getent:
+        database: passwd
+
+    - name: Read groups
+      ansible.builtin.getent:
+        database: group
+
+    - name: Deploy exists, olduser is gone
+      ansible.builtin.assert:
+        that:
+          - "'deploy' in ansible_facts.getent_passwd"
+          - "'olduser' not in ansible_facts.getent_passwd"
+          - "'deploy' in ansible_facts.getent_group['sshadmins'][2].split(',')"
+
+    - name: Read deploy's authorized_keys
+      ansible.builtin.slurp:
+        src: /home/deploy/.ssh/authorized_keys
+      register: keys
+
+    - name: Only the managed key is present
+      ansible.builtin.assert:
+        that:
+          - keys.content | b64decode | trim | split('\n') | length == 1
+          - keys.content | b64decode is search('molecule@example.com')
+
+    - name: Check sudo rights of deploy
+      ansible.builtin.command: sudo -l -U deploy
+      register: sudo_l
+      changed_when: false
+
+    - name: Deploy can sudo without password
+      ansible.builtin.assert:
+        that: sudo_l.stdout is search('NOPASSWD:\s*ALL')
+
+    # sshd -T prints the effective config, after all drop-ins are merged.
+    - name: Dump the effective sshd config
+      ansible.builtin.command: sshd -T -C user=deploy,host=client.example.com,addr=10.0.10.99
+      register: sshd_t
+      changed_when: false
+
+    - name: Hardening is effective, and wins over the cloud-init drop-in
+      ansible.builtin.assert:
+        that:
+          - sshd_t.stdout is search('(?m)^permitrootlogin no$')
+          - sshd_t.stdout is search('(?m)^passwordauthentication no$')
+          - sshd_t.stdout is search('(?m)^kbdinteractiveauthentication no$')
+          - sshd_t.stdout is search('(?m)^allowgroups sshadmins$')
+          - sshd_t.stdout is search('(?m)^maxauthtries 3$')
+          - sshd_t.stdout is search('(?m)^x11forwarding no$')
+
+    - name: Sshd answers on port 22
+      ansible.builtin.wait_for:
+        port: 22
+        timeout: 10
+
+    - name: The lockout guard refuses an admin list without keys
+      block:
+        - name: Run the preflight with no usable key
+          ansible.builtin.include_role:
+            name: users_ssh
+            tasks_from: preflight.yml
+          vars:
+            users_ssh_admins:
+              - name: nokey
+
+        - name: This must not be reached
+          ansible.builtin.fail:
+            msg: The preflight accepted a configuration that locks everybody out.
+      rescue:
+        - name: The failure came from the guard
+          ansible.builtin.assert:
+            that: ansible_failed_result.msg is search('No present admin has an SSH key')

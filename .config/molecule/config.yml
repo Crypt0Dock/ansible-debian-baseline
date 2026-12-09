@@ -1,0 +1,80 @@
+---
+# Shared by every scenario in molecule/. A scenario's molecule.yml only adds
+# what is specific to it. MOLECULE_DISTRO picks the image (debian12 or
+# ubuntu2404), CI sets it from the matrix.
+dependency:
+  name: galaxy
+  enabled: false
+
+driver:
+  name: docker
+
+platforms:
+  - name: baseline-${MOLECULE_SCENARIO_NAME}-${MOLECULE_DISTRO:-debian12}
+    image: geerlingguy/docker-${MOLECULE_DISTRO:-debian12}-ansible:latest
+    pre_build_image: true
+    # Keep the image's CMD (/lib/systemd/systemd) so systemd is PID 1.
+    override_command: false
+    cgroupns_mode: host
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    tmpfs:
+      - /run
+      - /tmp
+    # Not privileged on purpose: no CAP_SYS_TIME, so chrony cannot touch the
+    # host clock. SYS_ADMIN lets systemd set up the sandboxing namespaces of
+    # the node_exporter unit, NET_ADMIN lets nft load rules into the
+    # container's own network namespace.
+    privileged: false
+    capabilities:
+      - SYS_ADMIN
+      - NET_ADMIN
+    # Docker's default AppArmor profile denies mount() even with SYS_ADMIN,
+    # which breaks systemd sandboxing on hosts that enforce AppArmor (GitHub
+    # runners do). No effect where AppArmor is off.
+    security_opts:
+      - apparmor=unconfined
+
+provisioner:
+  name: ansible
+  env:
+    ANSIBLE_ROLES_PATH: ${MOLECULE_PROJECT_DIRECTORY}/roles
+    ANSIBLE_COLLECTIONS_PATH: ${MOLECULE_PROJECT_DIRECTORY}/collections
+  options:
+    diff: true
+  inventory:
+    group_vars:
+      all:
+        # Containers cannot set the clock; chrony/timesyncd skip themselves.
+        base_time_sync_start: false
+        users_ssh_admins:
+          - name: deploy
+            comment: Molecule test admin
+            ssh_keys:
+              # Throwaway key generated for these tests, never used anywhere.
+              - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIG1vbGVjdWxlLXRlc3Qta2V5LW5vdC1yZWFsLWF0LWFsbA molecule@example.com"
+          - name: olduser
+            state: absent
+
+verifier:
+  name: ansible
+
+scenario:
+  # "check" runs converge in --check mode on the fresh container first: the
+  # roles must not fail in dry-run on a host they have never seen.
+  test_sequence:
+    - destroy
+    - syntax
+    - create
+    - prepare
+    - check
+    - converge
+    - idempotence
+    - verify
+    - destroy
+  # Used by `make check`: no destroy, so it also works on a converged
+  # instance and shows what a re-run would change.
+  check_sequence:
+    - create
+    - prepare
+    - check

@@ -1,0 +1,5 @@
+---
+# The real playbook, with the molecule inventory. This is also what
+# `make check` runs in --check --diff mode.
+- name: Run site.yml
+  ansible.builtin.import_playbook: ../../playbooks/site.yml

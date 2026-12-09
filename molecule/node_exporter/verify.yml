@@ -1,0 +1,61 @@
+---
+- name: Verify node_exporter
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Read the binary symlink
+      ansible.builtin.stat:
+        path: /usr/local/bin/node_exporter
+      register: binary
+
+    - name: The symlink points to the pinned version
+      ansible.builtin.assert:
+        that: binary.stat.lnk_target == '/opt/node_exporter/1.13.1/node_exporter'
+
+    - name: Gather service facts
+      ansible.builtin.service_facts:
+
+    - name: The service is enabled and running
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services['node_exporter.service'].state == 'running'
+          - ansible_facts.services['node_exporter.service'].status == 'enabled'
+
+    - name: Find the user running the exporter
+      ansible.builtin.command: ps -o user= -C node_exporter
+      register: ps_user
+      changed_when: false
+
+    - name: It does not run as root
+      ansible.builtin.assert:
+        that: ps_user.stdout | trim == 'node_exporter'
+
+    - name: Drop a metric in the textfile collector
+      ansible.builtin.copy:
+        content: "molecule_textfile_test 42\n"
+        dest: /var/lib/node_exporter/textfile_collector/molecule.prom
+        mode: "0644"
+
+    - name: Scrape the exporter
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9100/metrics
+        return_content: true
+      register: metrics
+
+    - name: Build info and the textfile metric are exposed
+      ansible.builtin.assert:
+        that:
+          - metrics.content is search('node_exporter_build_info\{.*version="1\.13\.1"')
+          - metrics.content is search('(?m)^molecule_textfile_test 42$')
+
+    - name: Score the unit sandboxing
+      ansible.builtin.command: systemd-analyze security node_exporter.service --no-pager
+      register: security
+      changed_when: false
+
+    - name: Exposure stays low
+      ansible.builtin.assert:
+        that: >-
+          (security.stdout | regex_search('exposure level for node_exporter.service: ([0-9.]+)', '\\1') | first | float) < 3.0
+        fail_msg: "{{ security.stdout_lines | last }}"

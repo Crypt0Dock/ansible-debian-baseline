@@ -1,0 +1,51 @@
+---
+- name: Verify the whole baseline
+  hosts: all
+  become: true
+  tasks:
+    - name: Gather service facts
+      ansible.builtin.service_facts:
+
+    - name: Node_exporter runs and nftables is loaded
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services['node_exporter.service'].state == 'running'
+          - ansible_facts.services['nftables.service'].status == 'enabled'
+
+    - name: Dump the effective sshd config
+      ansible.builtin.command: sshd -T -C user=deploy,host=client.example.com,addr=10.0.10.99
+      register: sshd_t
+      changed_when: false
+
+    - name: Root login and passwords are off
+      ansible.builtin.assert:
+        that:
+          - sshd_t.stdout is search('(?m)^permitrootlogin no$')
+          - sshd_t.stdout is search('(?m)^passwordauthentication no$')
+
+    # With the default empty firewall_allow, 9100 is closed from outside.
+    - name: Node exporter answers locally
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9100/metrics
+
+    - name: Node exporter is not reachable from outside without a rule
+      ansible.builtin.wait_for:
+        host: "{{ ansible_facts.default_ipv4.address }}"
+        port: 9100
+        timeout: 5
+      delegate_to: localhost
+      become: false
+      register: probe
+      ignore_errors: true
+
+    - name: The probe timed out
+      ansible.builtin.assert:
+        that: probe is failed
+
+    - name: Ssh is reachable from outside
+      ansible.builtin.wait_for:
+        host: "{{ ansible_facts.default_ipv4.address }}"
+        port: 22
+        timeout: 5
+      delegate_to: localhost
+      become: false

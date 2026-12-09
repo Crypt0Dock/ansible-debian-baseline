@@ -1,0 +1,24 @@
+---
+- name: Prepare the host
+  ansible.builtin.import_playbook: ../shared/prepare_host.yml
+
+- name: Prepare firewall specifics
+  hosts: all
+  become: true
+  tasks:
+    - name: Install nftables to create a foreign table
+      ansible.builtin.apt:
+        name: nftables
+
+    # Stands in for the tables Docker or fail2ban create. The role must not
+    # remove it.
+    - name: Create a table the role does not own
+      ansible.builtin.command: nft add table inet foreign
+      changed_when: true
+
+    - name: Start two TCP listeners, one allowed and one not
+      ansible.builtin.command: >-
+        systemd-run --unit=probe-{{ item }}
+        python3 -m http.server {{ item }} --bind 0.0.0.0
+      loop: [8081, 8082]
+      changed_when: true

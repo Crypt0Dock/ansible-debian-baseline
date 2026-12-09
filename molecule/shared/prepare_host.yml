@@ -1,0 +1,15 @@
+---
+# Brings the container closer to a freshly installed server: Docker images
+# ship without apt lists and without sshd, real servers have both. Without
+# this, the dry run (check) fails on "no package matching ...".
+- name: Make the container look like a fresh server
+  hosts: all
+  become: true
+  tasks:
+    - name: Refresh apt lists
+      ansible.builtin.apt:
+        update_cache: true
+
+    - name: Install openssh-server
+      ansible.builtin.apt:
+        name: openssh-server

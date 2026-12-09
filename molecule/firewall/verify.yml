@@ -1,0 +1,58 @@
+---
+- name: Verify firewall
+  hosts: all
+  become: true
+  tasks:
+    - name: List the baseline input chain
+      ansible.builtin.command: nft list chain inet baseline input
+      register: input_chain
+      changed_when: false
+
+    - name: Input policy is drop and the expected rules are there
+      ansible.builtin.assert:
+        that:
+          - input_chain.stdout is search('policy drop;')
+          - input_chain.stdout is search('tcp dport 22 accept')
+          - input_chain.stdout is search('ip saddr 10\.0\.10\.5 tcp dport 9100 accept')
+          - input_chain.stdout is search('ip6 saddr fd00:10::5 tcp dport 9100 accept')
+          - input_chain.stdout is search('tcp dport 8082 accept')
+
+    - name: List all tables
+      ansible.builtin.command: nft list tables
+      register: tables
+      changed_when: false
+
+    - name: The foreign table survived
+      ansible.builtin.assert:
+        that: "'table inet foreign' in tables.stdout_lines"
+
+    - name: Gather service facts
+      ansible.builtin.service_facts:
+
+    - name: Nftables is enabled at boot
+      ansible.builtin.assert:
+        that: ansible_facts.services['nftables.service'].status == 'enabled'
+
+    # Probes run from the machine running molecule, so packets really enter
+    # the container through eth0 and hit the input chain.
+    - name: Allowed port is reachable from outside the container
+      ansible.builtin.wait_for:
+        host: "{{ ansible_facts.default_ipv4.address }}"
+        port: 8082
+        timeout: 5
+      delegate_to: localhost
+      become: false
+
+    - name: Port without a rule is dropped
+      ansible.builtin.wait_for:
+        host: "{{ ansible_facts.default_ipv4.address }}"
+        port: 8081
+        timeout: 5
+      delegate_to: localhost
+      become: false
+      register: blocked
+      ignore_errors: true
+
+    - name: The probe on the closed port timed out
+      ansible.builtin.assert:
+        that: blocked is failed

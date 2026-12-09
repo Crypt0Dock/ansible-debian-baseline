@@ -1,0 +1,4 @@
+---
+# Everything else comes from .config/molecule/config.yml
+scenario:
+  name: node_exporter

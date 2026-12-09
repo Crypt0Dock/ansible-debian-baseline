@@ -1,0 +1,71 @@
+---
+- name: Verify base
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Read /etc/localtime
+      ansible.builtin.stat:
+        path: /etc/localtime
+      register: localtime
+
+    - name: Timezone is Europe/Paris
+      ansible.builtin.assert:
+        that: localtime.stat.lnk_target == '/usr/share/zoneinfo/Europe/Paris'
+
+    - name: List generated locales
+      ansible.builtin.command: locale -a
+      register: locales
+      changed_when: false
+
+    - name: Both locales are generated
+      ansible.builtin.assert:
+        that:
+          - "'en_US.utf8' in locales.stdout_lines"
+          - "'fr_FR.utf8' in locales.stdout_lines"
+
+    - name: Gather package facts
+      ansible.builtin.package_facts:
+
+    - name: Chrony is installed and timesyncd is not
+      ansible.builtin.assert:
+        that:
+          - "'chrony' in ansible_facts.packages"
+          - "'systemd-timesyncd' not in ansible_facts.packages"
+
+    - name: Chrony config parses
+      ansible.builtin.command: chronyd -p -f /etc/chrony/chrony.conf
+      changed_when: false
+
+    - name: Gather service facts
+      ansible.builtin.service_facts:
+
+    - name: Chrony is enabled at boot
+      ansible.builtin.assert:
+        that: ansible_facts.services['chrony.service'].status == 'enabled'
+
+    - name: Ask unattended-upgrades what it would do
+      ansible.builtin.command: unattended-upgrade --dry-run --debug
+      register: uu
+      changed_when: false
+
+    # Expected: one "origin=..." pattern, for the -security pocket.
+    - name: Only the security pocket is allowed
+      vars:
+        origins_line: "{{ uu.stdout_lines | select('search', '^Allowed origins are:') | first }}"
+      ansible.builtin.assert:
+        that:
+          - origins_line is search('-security')
+          - origins_line | regex_findall('origin=') | length == 1
+        fail_msg: "{{ origins_line }}"
+
+    - name: Read the effective journald config
+      ansible.builtin.command: systemd-analyze cat-config systemd/journald.conf
+      register: journald
+      changed_when: false
+
+    - name: Journald limits are applied
+      ansible.builtin.assert:
+        that:
+          - journald.stdout is search('(?m)^SystemMaxUse=500M$')
+          - journald.stdout is search('(?m)^MaxRetentionSec=1month$')
