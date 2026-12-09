@@ -1,4 +1,15 @@
 ---
+# sshd -t refuses to run without its privilege separation directory. It is
+# created by ssh.service at start, so it is missing on Ubuntu 24.04 while
+# sshd is socket activated and no connection has started the service yet.
+- name: Sshd | make sure /run/sshd exists for sshd -t
+  ansible.builtin.file:
+    path: /run/sshd
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
 # Validate the drop-in alone first (syntax), then the full config in the
 # handler before reloading. A broken sshd_config never reaches the daemon.
 - name: Sshd | install the hardening drop-in
