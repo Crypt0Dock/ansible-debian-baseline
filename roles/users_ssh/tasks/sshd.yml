@@ -1,0 +1,17 @@
+---
+# Validate the drop-in alone first (syntax), then the full config in the
+# handler before reloading. A broken sshd_config never reaches the daemon.
+- name: Sshd | install the hardening drop-in
+  ansible.builtin.template:
+    src: sshd_hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/10-baseline.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reload sshd
+
+- name: Sshd | make sure the service is enabled
+  ansible.builtin.systemd_service:
+    name: ssh
+    enabled: true

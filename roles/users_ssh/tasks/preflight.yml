@@ -1,0 +1,52 @@
+---
+# These checks exist because a typo here means losing SSH access to the host.
+- name: Preflight | build the list of admins that can log in
+  ansible.builtin.set_fact:
+    _users_ssh_login_admins: >-
+      {{ users_ssh_admins | selectattr('state', 'undefined') | list
+         + users_ssh_admins | selectattr('state', 'defined') | selectattr('state', '==', 'present') | list }}
+
+- name: Preflight | at least one admin with a key must remain
+  ansible.builtin.assert:
+    that:
+      - _users_ssh_login_admins | selectattr('ssh_keys', 'defined') | map(attribute='ssh_keys') | flatten | length > 0
+    fail_msg: >-
+      No present admin has an SSH key. With password and root login disabled
+      nobody could log in after this run.
+    quiet: true
+
+- name: Preflight | the user Ansible connects as must keep access
+  ansible.builtin.assert:
+    that:
+      - ansible_user != 'root' or users_ssh_permit_root_login != 'no'
+      - users_ssh_allow_groups | length == 0 or ansible_user in (_users_ssh_login_admins | map(attribute='name'))
+    fail_msg: >-
+      '{{ ansible_user }}' would be locked out by this configuration: add it
+      to users_ssh_admins or relax users_ssh_permit_root_login / users_ssh_allow_groups.
+    quiet: true
+  # Local and container connections do not go through sshd.
+  when:
+    - ansible_user is defined
+    - ansible_connection | default('ssh') in ['ssh', 'paramiko', 'smart']
+
+- name: Preflight | install sudo and openssh-server
+  ansible.builtin.apt:
+    name:
+      - sudo
+      - openssh-server
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Preflight | read the main sshd_config
+  ansible.builtin.slurp:
+    src: /etc/ssh/sshd_config
+  register: _users_ssh_main_config
+
+# The drop-in is useless if the main file does not include the directory.
+- name: Preflight | sshd_config must include sshd_config.d
+  ansible.builtin.assert:
+    that:
+      - _users_ssh_main_config.content | b64decode is search('(?m)^Include /etc/ssh/sshd_config\.d/\*\.conf')
+    fail_msg: /etc/ssh/sshd_config does not include /etc/ssh/sshd_config.d/*.conf, fix it by hand first.
+    quiet: true

@@ -1,0 +1,13 @@
+---
+# Both handlers listen to the same topic and run in this order. If the full
+# config does not validate, the host fails and the reload never happens.
+- name: Validate full sshd config
+  ansible.builtin.command: /usr/sbin/sshd -t
+  changed_when: false
+  listen: Reload sshd
+
+- name: Reload ssh service
+  ansible.builtin.systemd_service:
+    name: ssh
+    state: reloaded
+  listen: Reload sshd

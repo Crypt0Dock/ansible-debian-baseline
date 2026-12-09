@@ -1,0 +1,2 @@
+# {{ ansible_managed }}
+%{{ users_ssh_admin_group }} ALL=(ALL:ALL) {{ 'NOPASSWD: ' if users_ssh_sudo_nopasswd else '' }}ALL

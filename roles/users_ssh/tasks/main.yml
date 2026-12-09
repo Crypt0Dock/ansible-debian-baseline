@@ -1,0 +1,14 @@
+---
+# No finer-grained tags on purpose: the preflight checks must run every time
+# users or sshd are touched.
+- name: Run preflight checks
+  ansible.builtin.import_tasks: preflight.yml
+  tags: [users_ssh]
+
+- name: Manage admin users
+  ansible.builtin.import_tasks: users.yml
+  tags: [users_ssh]
+
+- name: Harden sshd
+  ansible.builtin.import_tasks: sshd.yml
+  tags: [users_ssh]

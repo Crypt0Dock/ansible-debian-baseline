@@ -1,0 +1,66 @@
+---
+argument_specs:
+  main:
+    short_description: Admin users, sudo and sshd hardening
+    options:
+      users_ssh_admins:
+        type: list
+        elements: dict
+        required: true
+        description: Admin accounts to create or remove.
+        options:
+          name:
+            type: str
+            required: true
+          state:
+            type: str
+            choices: [present, absent]
+            default: present
+          comment:
+            type: str
+          shell:
+            type: str
+            default: /bin/bash
+          ssh_keys:
+            type: list
+            elements: str
+            description: Public keys. The list is exclusive, other keys are removed.
+          password_hash:
+            type: str
+            no_log: true
+            description: Optional crypt hash, only needed if sudo requires a password.
+      users_ssh_admin_group:
+        type: str
+        default: sshadmins
+      users_ssh_sudo_nopasswd:
+        type: bool
+        default: true
+      users_ssh_allow_groups:
+        type: list
+        elements: str
+        description: Groups allowed to log in over SSH. Empty disables AllowGroups.
+      users_ssh_permit_root_login:
+        type: str
+        choices: ["no", "prohibit-password", "yes"]
+        default: "no"
+      users_ssh_password_authentication:
+        type: bool
+        default: false
+      users_ssh_x11_forwarding:
+        type: bool
+        default: false
+      users_ssh_allow_tcp_forwarding:
+        type: bool
+        default: false
+      users_ssh_max_auth_tries:
+        type: int
+        default: 3
+      users_ssh_login_grace_time:
+        type: int
+        default: 30
+      users_ssh_client_alive_interval:
+        type: int
+        default: 300
+      users_ssh_client_alive_count_max:
+        type: int
+        default: 2

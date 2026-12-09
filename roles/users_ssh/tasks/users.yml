@@ -1,0 +1,54 @@
+---
+- name: Users | read existing accounts
+  ansible.builtin.getent:
+    database: passwd
+
+- name: Users | create the admin group
+  ansible.builtin.group:
+    name: "{{ users_ssh_admin_group }}"
+    state: present
+
+- name: Users | create admin users
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    comment: "{{ item.comment | default(omit) }}"
+    shell: "{{ item.shell | default('/bin/bash') }}"
+    groups: ["{{ users_ssh_admin_group }}"]
+    append: true
+    password: "{{ item.password_hash | default(omit) }}"
+    state: present
+  loop: "{{ _users_ssh_login_admins }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+# Keep the home directory: deleting someone's data is a separate decision.
+- name: Users | remove former admins
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    state: absent
+    remove: false
+  loop: "{{ users_ssh_admins | selectattr('state', 'defined') | selectattr('state', '==', 'absent') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+# exclusive=true: a key removed from the inventory is removed from the host.
+- name: Users | install authorized keys
+  ansible.posix.authorized_key:
+    user: "{{ item.name }}"
+    key: "{{ item.ssh_keys | join('\n') }}"
+    exclusive: true
+    state: present
+  loop: "{{ _users_ssh_login_admins | selectattr('ssh_keys', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  # In check mode on a fresh host the user does not exist yet.
+  when: not ansible_check_mode or item.name in ansible_facts.getent_passwd | default({})
+
+- name: Users | allow the admin group to use sudo
+  ansible.builtin.template:
+    src: sudoers.j2
+    dest: /etc/sudoers.d/90-baseline-admins
+    owner: root
+    group: root
+    mode: "0440"
+    validate: visudo -cf %s

@@ -1,0 +1,20 @@
+# {{ ansible_managed }}
+# sshd keeps the first value it reads for most keywords. This file sorts
+# before 50-cloud-init.conf on purpose, so it wins over cloud-init defaults.
+PermitRootLogin {{ users_ssh_permit_root_login }}
+PasswordAuthentication {{ users_ssh_password_authentication | ternary('yes', 'no') }}
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+PermitEmptyPasswords no
+X11Forwarding {{ users_ssh_x11_forwarding | ternary('yes', 'no') }}
+AllowTcpForwarding {{ users_ssh_allow_tcp_forwarding | ternary('yes', 'no') }}
+AllowAgentForwarding no
+MaxAuthTries {{ users_ssh_max_auth_tries }}
+LoginGraceTime {{ users_ssh_login_grace_time }}
+ClientAliveInterval {{ users_ssh_client_alive_interval }}
+ClientAliveCountMax {{ users_ssh_client_alive_count_max }}
+# VERBOSE logs the fingerprint of the key used for each login.
+LogLevel VERBOSE
+{% if users_ssh_allow_groups | length > 0 %}
+AllowGroups {{ users_ssh_allow_groups | join(' ') }}
+{% endif %}

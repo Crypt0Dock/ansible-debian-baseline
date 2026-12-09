@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  role_name: users_ssh
+  namespace: crypt0dock
+  author: Simon Bergerard
+  description: Admin users with SSH keys, sudo drop-in and sshd hardening drop-in
+  license: MIT
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Debian
+      versions: [bookworm]
+    - name: Ubuntu
+      versions: [noble]
+dependencies: []

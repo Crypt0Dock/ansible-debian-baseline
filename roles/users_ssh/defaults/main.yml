@@ -1,0 +1,25 @@
+---
+# Each item: name (required), state (present|absent), comment, shell,
+# ssh_keys (list of public keys), password_hash (optional, from Vault).
+users_ssh_admins: []
+
+# Group that gets sudo and SSH access. Every present admin is added to it.
+users_ssh_admin_group: sshadmins
+
+# Admins log in with keys only and have no password by default, so sudo
+# asking for a password would just lock them out of root. Set to false if
+# you distribute password hashes through Vault.
+users_ssh_sudo_nopasswd: true
+
+# Restrict SSH logins to these groups. Empty list = no AllowGroups line.
+users_ssh_allow_groups:
+  - "{{ users_ssh_admin_group }}"
+
+users_ssh_permit_root_login: "no"
+users_ssh_password_authentication: false
+users_ssh_x11_forwarding: false
+users_ssh_allow_tcp_forwarding: false
+users_ssh_max_auth_tries: 3
+users_ssh_login_grace_time: 30
+users_ssh_client_alive_interval: 300
+users_ssh_client_alive_count_max: 2
