@@ -1,0 +1,30 @@
+---
+- name: Install nftables
+  ansible.builtin.apt:
+    name: nftables
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  register: _firewall_install
+  tags: [firewall]
+
+# nft -c parses the file and checks it against the kernel without applying.
+# A syntax error stops here and the running ruleset is left untouched.
+- name: Render and check the ruleset
+  ansible.builtin.template:
+    src: nftables.conf.j2
+    dest: /etc/nftables.conf
+    owner: root
+    group: root
+    mode: "0750"
+    validate: nft -c -f %s
+  notify: Reload nftables
+  tags: [firewall]
+
+- name: Enable nftables at boot
+  ansible.builtin.systemd_service:
+    name: nftables
+    enabled: true
+    state: started
+  when: not (ansible_check_mode and _firewall_install is changed)
+  tags: [firewall]

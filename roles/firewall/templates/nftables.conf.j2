@@ -1,0 +1,63 @@
+#!/usr/sbin/nft -f
+# {{ ansible_managed }}
+#
+# No "flush ruleset": that would also wipe tables owned by Docker, libvirt or
+# fail2ban. Only the baseline table is replaced. Declaring it before deleting
+# it makes the delete work on the first run too.
+table inet baseline
+delete table inet baseline
+
+table inet baseline {
+  chain input {
+    type filter hook input priority filter; policy drop;
+
+    ct state established,related accept
+    ct state invalid drop
+    iif "lo" accept
+{% if firewall_allow_icmp %}
+    meta l4proto { icmp, ipv6-icmp } accept
+{% endif %}
+
+    # ssh
+{% if firewall_ssh_sources | length > 0 %}
+{% set v4 = firewall_ssh_sources | reject('search', ':') | list %}
+{% set v6 = firewall_ssh_sources | select('search', ':') | list %}
+{% if v4 %}
+    ip saddr { {{ v4 | join(', ') }} } tcp dport {{ firewall_ssh_port }} accept
+{% endif %}
+{% if v6 %}
+    ip6 saddr { {{ v6 | join(', ') }} } tcp dport {{ firewall_ssh_port }} accept
+{% endif %}
+{% else %}
+    tcp dport {{ firewall_ssh_port }} accept
+{% endif %}
+{% for rule in firewall_allow + firewall_allow_extra %}
+
+    # {{ rule.comment | default(rule.proto | default('tcp') ~ '/' ~ rule.port) }}
+{% set sources = rule.sources | default([]) %}
+{% set v4 = sources | reject('search', ':') | list %}
+{% set v6 = sources | select('search', ':') | list %}
+{% if sources | length == 0 %}
+    {{ rule.proto | default('tcp') }} dport {{ rule.port }} accept
+{% endif %}
+{% if v4 %}
+    ip saddr { {{ v4 | join(', ') }} } {{ rule.proto | default('tcp') }} dport {{ rule.port }} accept
+{% endif %}
+{% if v6 %}
+    ip6 saddr { {{ v6 | join(', ') }} } {{ rule.proto | default('tcp') }} dport {{ rule.port }} accept
+{% endif %}
+{% endfor %}
+{% if firewall_log_dropped %}
+
+    limit rate 10/minute log prefix "nft-input-drop: "
+{% endif %}
+  }
+
+  chain forward {
+    type filter hook forward priority filter; policy {{ firewall_forward_policy }};
+  }
+
+  chain output {
+    type filter hook output priority filter; policy accept;
+  }
+}

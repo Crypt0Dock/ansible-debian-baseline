@@ -1,0 +1,17 @@
+---
+firewall_ssh_port: 22
+# Where SSH is allowed from. Empty = anywhere. Make sure the machine running
+# Ansible is in this list before restricting it.
+firewall_ssh_sources: []
+
+# Rules for every host (group_vars/all) and extra rules per group or host.
+# Item: port (int or "8000-8100"), proto (tcp|udp), sources (list, optional),
+# comment (optional).
+firewall_allow: []
+firewall_allow_extra: []
+
+firewall_allow_icmp: true
+# Keep drop on servers. Docker hosts need accept, Docker forwards container
+# traffic through this hook.
+firewall_forward_policy: drop
+firewall_log_dropped: false

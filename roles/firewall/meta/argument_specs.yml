@@ -1,0 +1,64 @@
+---
+argument_specs:
+  main:
+    short_description: nftables host firewall
+    options:
+      firewall_ssh_port:
+        type: int
+        default: 22
+        description: Port sshd listens on. This role does not change it, it only opens it.
+      firewall_ssh_sources:
+        type: list
+        elements: str
+        default: []
+        description: IPv4/IPv6 addresses or CIDRs allowed to reach SSH. Empty = anywhere.
+      firewall_allow:
+        type: list
+        elements: dict
+        default: []
+        description: Inbound rules applied to every host.
+        options:
+          port:
+            type: raw
+            required: true
+            description: Port number or range such as "8000-8100".
+          proto:
+            type: str
+            choices: [tcp, udp]
+            default: tcp
+          sources:
+            type: list
+            elements: str
+            description: Allowed source addresses or CIDRs. Omit for anywhere.
+          comment:
+            type: str
+      firewall_allow_extra:
+        type: list
+        elements: dict
+        default: []
+        description: Inbound rules added on top of firewall_allow, set per group or host.
+        options:
+          port:
+            type: raw
+            required: true
+            description: Port number or range such as "8000-8100".
+          proto:
+            type: str
+            choices: [tcp, udp]
+            default: tcp
+          sources:
+            type: list
+            elements: str
+            description: Allowed source addresses or CIDRs. Omit for anywhere.
+          comment:
+            type: str
+      firewall_allow_icmp:
+        type: bool
+        default: true
+      firewall_forward_policy:
+        type: str
+        choices: [drop, accept]
+        default: drop
+      firewall_log_dropped:
+        type: bool
+        default: false
