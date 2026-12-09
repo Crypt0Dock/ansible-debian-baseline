@@ -1,0 +1,6 @@
+---
+firewall_allow_extra:
+  - port: 5432
+    proto: tcp
+    sources: ["10.0.10.0/24"]
+    comment: postgresql from the lab subnet only

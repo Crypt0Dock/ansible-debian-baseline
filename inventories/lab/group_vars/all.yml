@@ -1,0 +1,27 @@
+---
+ansible_user: deploy
+
+base_timezone: Europe/Paris
+base_ntp_pools:
+  - 0.debian.pool.ntp.org
+  - 1.debian.pool.ntp.org
+
+# The keys below are placeholders, not real keys. Replace them with your own.
+users_ssh_admins:
+  - name: deploy
+    comment: Ansible deploy user
+    ssh_keys:
+      - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPLACEHOLDERPLACEHOLDERPLACEHOLDERPLACEH deploy@example.com"
+  - name: alice
+    comment: Alice Example
+    ssh_keys:
+      - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMP alice@example.com"
+  - name: bob
+    state: absent
+
+# Prometheus on mon-01 is the only thing allowed to scrape node_exporter.
+firewall_allow:
+  - port: 9100
+    proto: tcp
+    sources: ["10.0.10.5/32"]
+    comment: prometheus scrape

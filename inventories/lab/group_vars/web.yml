@@ -1,0 +1,8 @@
+---
+firewall_allow_extra:
+  - port: 80
+    proto: tcp
+    comment: http
+  - port: 443
+    proto: tcp
+    comment: https

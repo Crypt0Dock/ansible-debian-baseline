@@ -1,0 +1,9 @@
+---
+profile: production
+# Collections come from requirements.yml via `make deps`. ansible-lint must
+# not install anything by itself.
+offline: true
+exclude_paths:
+  - .venv/
+  - collections/
+  - .ansible/

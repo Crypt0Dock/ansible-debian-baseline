@@ -1,0 +1,9 @@
+---
+collections:
+  - name: ansible.posix
+    version: 2.2.2
+  - name: community.general
+    version: 14.1.0
+  # Only needed by molecule's docker driver, not by the roles.
+  - name: community.docker
+    version: 5.4.1
