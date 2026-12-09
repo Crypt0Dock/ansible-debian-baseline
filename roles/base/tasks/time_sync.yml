@@ -18,6 +18,9 @@
     state: present
   register: _base_time_install
 
+# chronyd is confined by AppArmor on Debian and Ubuntu and may only read
+# /etc/chrony, not Ansible's temp file under ~/.ansible/tmp. Copy the candidate
+# next to the real file for the check, and remove it whatever the result.
 - name: Time sync | configure chrony
   ansible.builtin.template:
     src: chrony.conf.j2
@@ -25,7 +28,10 @@
     owner: root
     group: root
     mode: "0644"
-    validate: chronyd -p -f %s
+    validate: >-
+      sh -c 'install -m 0644 %s /etc/chrony/.chrony.conf.validate
+      && chronyd -p -f /etc/chrony/.chrony.conf.validate >/dev/null;
+      rc=$?; rm -f /etc/chrony/.chrony.conf.validate; exit $rc'
   when: base_time_sync == 'chrony'
   notify: Restart time sync
 
