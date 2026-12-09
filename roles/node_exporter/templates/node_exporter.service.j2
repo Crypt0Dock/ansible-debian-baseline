@@ -43,6 +43,12 @@ MemoryDenyWriteExecute=yes
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged
+# The timex collector reads the kernel clock state with adjtimex(2), which
+# sits in @privileged. Without this line the first scrape kills the process.
+SystemCallFilter=adjtimex
+# Return an error instead of killing the process on a blocked syscall: the
+# collector then shows up as node_scrape_collector_success 0.
+SystemCallErrorNumber=EPERM
 
 [Install]
 WantedBy=multi-user.target
