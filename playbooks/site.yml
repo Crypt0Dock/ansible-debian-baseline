@@ -1,0 +1,28 @@
+---
+- name: Apply the Debian/Ubuntu baseline
+  hosts: all
+  become: true
+  # Roll out in small batches and stop at the first failed batch, so a bad
+  # change never reaches the whole fleet. Override with -e baseline_serial=...
+  serial: "{{ baseline_serial | default('25%') }}"
+  max_fail_percentage: 0
+
+  pre_tasks:
+    - name: Only run on supported distributions
+      ansible.builtin.assert:
+        that:
+          - (ansible_facts['distribution'] == 'Debian' and ansible_facts['distribution_major_version'] == '12')
+            or (ansible_facts['distribution'] == 'Ubuntu' and ansible_facts['distribution_version'] == '24.04')
+        fail_msg: "{{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }} is not supported."
+        quiet: true
+      tags: [always]
+
+  roles:
+    - role: base
+      tags: [base]
+    - role: users_ssh
+      tags: [users_ssh]
+    - role: firewall
+      tags: [firewall]
+    - role: node_exporter
+      tags: [node_exporter]
